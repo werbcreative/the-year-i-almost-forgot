@@ -1,0 +1,1 @@
+{"name":"the-year-i-almost-forgot","private":true,"type":"module","scripts":{"build":"vite build","dev":"vite","test":"node --test"},"dependencies":{"@fontsource-variable/fraunces":"^5.3.2","@netlify/database":"^2.0.4","openai":"^7.74.0"},"devDependencies":{"vite":"^8.4.2"}}
