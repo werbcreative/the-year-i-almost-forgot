@@ -255,6 +255,7 @@ function goReview(error = '') {
         </p>
       </div>
       <p class="form-error" role="alert">${esc(error)}</p>
+      ${error ? '<button class="btn ghost" data-act="original">Play my own words instead</button>' : ''}
       <div class="review-actions">
         <button class="btn text" type="button" data-act="edit">${icon('back')} Back to questions</button>
         <span class="spacer"></span>
@@ -266,6 +267,18 @@ function goReview(error = '') {
   );
   view.focus({ preventScroll: true });
 
+  if (error) {
+    const original = view.querySelector('[data-act="original"]');
+    original.scrollIntoView({block:'center'});
+    original.onclick = () => {
+      if (answered() < MIN_ANSWERS) return;
+      const headings = ['A moment to keep','Who showed up','What I carried','My surprise','Next December'];
+      state.film = {title:'My 2026',chapters:state.answers.map((a,i)=>({title:headings[i],text:a.trim()})).filter(c=>c.text),closing:'A year worth remembering.'};
+      state.source = 'mine';
+      state.shareUrl = null;
+      goPlayer();
+    };
+  }
   const make = view.querySelector('[data-act="make"]');
   const ready = view.querySelector('.ready');
   const errorEl = view.querySelector('.form-error');
@@ -275,6 +288,8 @@ function goReview(error = '') {
     ready.textContent = n >= MIN_ANSWERS ? `${n} of ${QUESTIONS.length} answers` : `Answer ${MIN_ANSWERS - n} more to continue`;
     ready.classList.toggle('warn', n < MIN_ANSWERS);
     make.disabled = n < MIN_ANSWERS;
+    const original = view.querySelector('[data-act="original"]');
+    if (original) original.disabled = make.disabled;
   };
 
   view.querySelectorAll('textarea').forEach((ta) => {
