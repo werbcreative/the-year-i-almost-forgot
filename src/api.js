@@ -1,3 +1,4 @@
+import { film as validFilm } from '../lib/film.js';
 // Network layer. Every call either returns validated data or throws an Error
 // with a message that is safe to show. Nothing here ever invents a result.
 
@@ -42,18 +43,7 @@ async function request(url, options = {}) {
 
 const str = (v) => (typeof v === 'string' ? v.trim() : '');
 
-export function normalizeFilm(data) {
-  if (!data || typeof data !== 'object') return null;
-  const title = str(data.title);
-  const closing = str(data.closing);
-  const chapters = Array.isArray(data.chapters)
-    ? data.chapters
-        .map((c) => ({ title: str(c && c.title), text: str(c && c.text) }))
-        .filter((c) => c.title || c.text)
-    : [];
-  if (!title || !chapters.length) return null;
-  return { title, chapters, closing };
-}
+export const normalizeFilm = (data) => (data && typeof data === 'object' ? validFilm(data) : null);
 
 export async function composeFilm(answers) {
   const data = await request('/api/compose', {
@@ -68,7 +58,7 @@ export async function composeFilm(answers) {
 export async function shareFilm(film) {
   const data = await request('/api/share', {
     method: 'POST',
-    body: JSON.stringify({ title: film.title, chapters: film.chapters, closing: film.closing }),
+    body: JSON.stringify(film),
     timeout: 20000,
   });
   const id = str(data.id);

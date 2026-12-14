@@ -1,8 +1,9 @@
 import './style.css';
 import { QUESTIONS, SAMPLE_FILM, MAX_CHARS, MIN_ANSWERS, roman } from './content.js';
-import { composeFilm, shareFilm, loadSharedFilm } from './api.js';
+import { composeFilm, shareFilm, loadSharedFilm, normalizeFilm } from './api.js';
 import { toggleSound, isSoundOn, onSoundChange, chime } from './sound.js';
 import { createPlayer } from './player.js';
+import { drawPoster, posterBlob } from './poster.js';
 import { esc, icon } from './ui.js';
 
 const app = document.querySelector('#app');
@@ -14,6 +15,7 @@ const state = {
   source: null, // 'sample' | 'mine' | 'shared'
   shareUrl: null,
   sharedId: null,
+  director: '',
 };
 
 let player = null;
@@ -105,8 +107,8 @@ function goHome() {
         <span class="line focus-in accent" style="--d:2"><em>Almost</em> Forgot</span>
       </h1>
       <p class="lede rise" style="--d:4">
-        Five quiet questions. One film made from your answers.<br class="wide-only">
-        Give the year a proper ending before it slips away.
+        Answer five small questions about your year. Get back a short painted film,
+        with you in the lead and the people who mattered in the credits.
       </p>
       <div class="actions rise" style="--d:5">
         <button class="btn primary" type="button" data-act="begin">
@@ -117,7 +119,7 @@ function goHome() {
         </button>
       </div>
       <p class="fineprint rise" style="--d:6">
-        ${icon('lock')} No sign-up. Private until you share.
+        ${icon('lock')} No sign-up. About three minutes. Private until you share.
       </p>
     </section>`
   );
@@ -153,11 +155,11 @@ function goQuestion(i) {
             `<span class="dot ${n === i ? 'now' : ''} ${state.answers[n].trim() ? 'filled' : ''}"></span>`
         ).join('')}
       </div>
-      <p class="eyebrow">Question ${roman(i + 1)} of ${roman(QUESTIONS.length)}</p>
+      <p class="eyebrow">Question ${i + 1} of ${QUESTIONS.length}</p>
       <label class="question" for="answer">${esc(item.q)}</label>
       <p class="hint" id="hint">${esc(item.hint)}</p>
       <div class="field">
-        <textarea id="answer" rows="3" maxlength="${MAX_CHARS}" aria-describedby="hint count"
+        <textarea id="answer" rows="2" maxlength="${MAX_CHARS}" aria-describedby="hint count"
           placeholder="${esc(item.placeholder)}" data-autofocus>${esc(value)}</textarea>
         <span class="field-line" aria-hidden="true"></span>
       </div>
@@ -232,7 +234,7 @@ function goReview(error = '') {
     `
     <section class="review">
       <p class="eyebrow">Before we roll</p>
-      <h2 class="section-title">Read it back once.</h2>
+      <h2 class="section-title">Read it back once</h2>
       <p class="sub">Change anything you like. Clear an answer to leave it out.</p>
       <ol class="answers">
         ${QUESTIONS.map(
@@ -247,6 +249,10 @@ function goReview(error = '') {
           </li>`
         ).join('')}
       </ol>
+      <label class="by">
+        <span>Written and directed by</span>
+        <input id="director" type="text" maxlength="40" autocomplete="given-name" placeholder="Your first name, optional" value="${esc(state.director)}">
+      </label>
       <div class="consent">
         <span class="consent-icon">${icon('spark')}</span>
         <p>
@@ -255,7 +261,7 @@ function goReview(error = '') {
         </p>
       </div>
       <p class="form-error" role="alert">${esc(error)}</p>
-      ${error ? '<button class="btn ghost" data-act="original">Play my own words instead</button>' : ''}
+      ${error ? '<button class="btn ghost fallback" type="button" data-act="original">Play my own words instead</button>' : ''}
       <div class="review-actions">
         <button class="btn text" type="button" data-act="edit">${icon('back')} Back to questions</button>
         <span class="spacer"></span>
@@ -273,7 +279,8 @@ function goReview(error = '') {
     original.onclick = () => {
       if (answered() < MIN_ANSWERS) return;
       const headings = ['A moment to keep','Who showed up','What I carried','My surprise','Next December'];
-      state.film = {title:'My 2026',chapters:state.answers.map((a,i)=>({title:headings[i],text:a.trim()})).filter(c=>c.text),closing:'A year worth remembering.'};
+      const art = ['kitchen','town','rain','sea','shore'];
+      state.film = {title:'My 2026',chapters:state.answers.map((a,i)=>({title:headings[i],text:a.trim(),scene:art[i]})).filter(c=>c.text),closing:'That is the year, in your own words.',...(state.director?{director:state.director}:{})};
       state.source = 'mine';
       state.shareUrl = null;
       goPlayer();
@@ -292,6 +299,9 @@ function goReview(error = '') {
     if (original) original.disabled = make.disabled;
   };
 
+  view.querySelector('#director').addEventListener('input', (e) => {
+    state.director = e.target.value.trim().slice(0, 40);
+  });
   view.querySelectorAll('textarea').forEach((ta) => {
     autosize(ta);
     ta.addEventListener('input', () => {
@@ -355,7 +365,7 @@ async function goCompose() {
     const film = await composeFilm(payload);
     clearInterval(ticker);
     if (token !== composeToken) return;
-    state.film = film;
+    state.film = state.director ? { ...film, director: state.director } : film;
     state.source = 'mine';
     state.shareUrl = null;
     chime(1.25);
@@ -397,43 +407,89 @@ function goEnd() {
         : '';
   const secondary =
     source === 'mine'
-      ? `<button class="btn text" type="button" data-act="cut">Edit film</button><button class="btn text" type="button" data-act="edit">Edit answers</button>`
+      ? `<button class="btn text" type="button" data-act="cut">Edit the words</button><button class="btn text" type="button" data-act="edit">Change answers</button>`
       : `<button class="btn text" type="button" data-act="own">Make your own</button>`;
 
   setView(
     'end',
     `
     <section class="end">
-      <p class="eyebrow rise" style="--d:0">Fin</p>
-      <h2 class="film-title small focus-in" style="--d:1">${esc(film.title)}</h2>
-      <p class="lede rise" style="--d:2">
-        ${
-          source === 'sample'
-            ? 'That was a sample. Yours will be written from your own answers.'
-            : source === 'shared'
-              ? 'Someone wanted you to see their year.'
-              : 'Save a copy before closing this page, or share it with someone who was there.'
-        }
-      </p>
-      <div class="actions rise" style="--d:3">
-        <button class="btn primary" type="button" data-act="replay" data-autofocus>${icon('replay')} Watch again</button>
-        ${shareBlock}
-        <button class="btn ghost" type="button" data-act="print">${icon('print')} Save keepsake</button>
-      </div>
-      <div class="share-panel" hidden></div>
-      <div class="actions minor rise" style="--d:4">
-        ${secondary}
-        <button class="btn text" type="button" data-act="restart">Start over</button>
+      <figure class="poster-wrap rise" style="--d:1">
+        <img class="poster" alt="Film poster for ${esc(film.title)}" hidden>
+        <span class="poster-wait" aria-hidden="true"></span>
+      </figure>
+      <div class="end-copy">
+        <p class="eyebrow rise" style="--d:0">${source === 'sample' ? 'That was a sample' : 'Fin'}</p>
+        <h2 class="film-title small focus-in" style="--d:1">${esc(film.title)}</h2>
+        <p class="lede rise" style="--d:2">
+          ${
+            source === 'sample'
+              ? 'Yours is written from your own answers, with your people in the credits.'
+              : source === 'shared'
+                ? 'Someone wanted you to see their year.'
+                : 'Your year, with a poster. Save it, or send it to someone who was there.'
+          }
+        </p>
+        <div class="actions rise" style="--d:3">
+          ${
+            source === 'sample'
+              ? `<button class="btn primary" type="button" data-act="own" data-autofocus>Make mine ${icon('arrow')}</button>`
+              : `<button class="btn primary" type="button" data-act="poster" data-autofocus>${icon('save')} Save the poster</button>`
+          }
+          ${shareBlock}
+          <button class="btn ghost" type="button" data-act="replay">${icon('replay')} Watch again</button>
+        </div>
+        <div class="share-panel" hidden></div>
+        <div class="actions minor rise" style="--d:4">
+          ${source === 'sample' ? '' : secondary}
+          <button class="btn text" type="button" data-act="print">Print the script</button>
+          <button class="btn text" type="button" data-act="restart">Start over</button>
+        </div>
       </div>
     </section>`
   );
 
   const panel = view.querySelector('.share-panel');
   const on = (act, fn) => {
-    const el = view.querySelector(`[data-act="${act}"]`);
-    if (el) el.addEventListener('click', fn);
+    view.querySelectorAll(`[data-act="${act}"]`).forEach((el) => el.addEventListener('click', fn));
   };
 
+  // The poster is drawn per visit; a slow or failed draw never touches a later end screen.
+  const img = view.querySelector('.poster');
+  const figure = img?.closest('.poster-wrap');
+  const saveBtn = view.querySelector('[data-act="poster"]');
+  if (saveBtn) { saveBtn.disabled = true; saveBtn.setAttribute('aria-busy', 'true'); }
+  let poster = null;
+  drawPoster(film)
+    .then((canvas) => {
+      if (!img?.isConnected) return;
+      poster = canvas;
+      img.src = canvas.toDataURL('image/jpeg', 0.86);
+      img.hidden = false;
+      figure.querySelector('.poster-wait')?.remove();
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.removeAttribute('aria-busy'); }
+    })
+    .catch(() => {
+      figure?.remove();
+      saveBtn?.remove();
+    });
+
+  on('poster', async () => {
+    chime(1.5);
+    if (!poster) return;
+    const blob = await posterBlob(poster);
+    const name = `${film.title.replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'my-2026'}-poster.jpg`;
+    const file = new File([blob], name, { type: 'image/jpeg' });
+    if (navigator.canShare?.({ files: [file] })) {
+      navigator.share({ files: [file], title: film.title }).catch(() => {});
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
   on('replay', () => {
     chime();
     goPlayer();
@@ -473,7 +529,7 @@ function renderShareConfirm(panel) {
   panel.innerHTML = `
     <p class="share-title">Create a share link?</p>
     <p class="share-copy">
-      Anyone with the link can read the finished film. It may quote your answers directly. Create a link only if you’re comfortable sharing those details.
+      Anyone with the link can watch the finished film. It may quote your answers directly. Create a link only if you’re comfortable sharing those details.
     </p>
     <p class="form-error" role="alert"></p>
     <div class="share-actions">
@@ -511,7 +567,7 @@ function renderShareLink(panel, url) {
   panel.hidden = false;
   panel.innerHTML = `
     <p class="share-title">Your link is ready</p>
-    <p class="share-copy">Anyone who has it can read this film.</p>
+    <p class="share-copy">Anyone who has it can watch this film.</p>
     <div class="link-row">
       <input class="link-input" type="text" readonly value="${esc(url)}" aria-label="Share link">
       <button class="btn primary" type="button" data-share="copy">Copy</button>
@@ -550,6 +606,7 @@ function printKeepsake() {
     <header>
       <p class="k-mark">The Year I Almost Forgot</p>
       <h1>${esc(film.title)}</h1>
+      ${film.tagline ? `<p class="k-tag">${esc(film.tagline)}</p>` : ''}
       <p class="k-year">2026</p>
     </header>
     ${film.chapters
@@ -594,7 +651,7 @@ async function openShared(id) {
       <section class="home">
         <p class="eyebrow rise" style="--d:0">A film was shared with you</p>
         <h1 class="film-title small focus-in" style="--d:1">${esc(film.title)}</h1>
-        <p class="lede rise" style="--d:3">${film.chapters.length} short chapter${film.chapters.length === 1 ? '' : 's'} about someone's 2026. Turn the sound on if you like.</p>
+        <p class="lede rise" style="--d:3">${film.chapters.length} short chapter${film.chapters.length === 1 ? '' : 's'} about someone’s 2026. Turn the sound on if you like.</p>
         <div class="actions rise" style="--d:4">
           <button class="btn primary" type="button" data-act="play" data-autofocus>${icon('play')} Play the film</button>
           <button class="btn ghost" type="button" data-act="own">Make your own</button>
@@ -616,7 +673,7 @@ async function openShared(id) {
       `
       <section class="home">
         <p class="eyebrow">This reel is missing</p>
-        <h2 class="section-title">We could not open that film.</h2>
+        <h2 class="section-title">We couldn’t open that film</h2>
         <p class="lede">${esc(err.message)}</p>
         <div class="actions">
           <button class="btn primary" type="button" data-act="retry" data-autofocus>Try again</button>
@@ -653,23 +710,26 @@ route();
 // An AI draft can miss the meaning of a memory. Let the writer have the final cut.
 function editFilm() {
   const film = state.film;
-  const field = (name, label, value, max) => `
+  const field = (name, label, value, max, required = true, hint = '') => `
     <li class="answer">
       <label for="${name}">${label}</label>
       <div class="field">
-        <textarea id="${name}" name="${name}" rows="1" required maxlength="${max}">${esc(value)}</textarea>
+        <textarea id="${name}" name="${name}" rows="1" ${required ? 'required' : ''} ${hint ? `placeholder="${esc(hint)}"` : ''} maxlength="${max}">${esc(value)}</textarea>
         <span class="field-line"></span>
       </div>
     </li>`;
   setView('review', `
     <form class="review">
       <p class="eyebrow">Final cut</p>
-      <h2 class="section-title">Make it sound like you.</h2>
-      <p class="sub">Change any line before you share. ${state.shareUrl ? 'Links you already sent will keep the earlier version.' : 'Your edits stay on this device.'}</p>
+      <h2 class="section-title">Make it sound like you</h2>
+      <p class="sub">Change any line before you share. ${state.shareUrl ? 'Links you already sent will keep the earlier version.' : 'Nothing leaves this page until you share it.'}</p>
       <ul class="answers">
         ${field('title', 'Film title', film.title, 100)}
-        ${film.chapters.map((ch,i) => field('t'+i, 'Chapter '+roman(i)+' title', ch.title, 100) + field('p'+i, 'Chapter '+roman(i)+' words', ch.text, 640)).join('')}
+        ${field('tagline', 'Poster line', film.tagline || '', 140, false, 'Optional. One line for the top of your poster.')}
+        ${film.chapters.map((ch,i) => field('t'+i, 'Chapter '+roman(i+1)+' title', ch.title, 100) + field('p'+i, 'Chapter '+roman(i+1)+' words', ch.text, 640)).join('')}
         ${field('closing','Closing line',film.closing,400)}
+        ${field('cast', 'Starring', (film.cast || []).map((c) => (c.role ? `${c.name}: ${c.role}` : c.name)).join('\n'), 900, false, 'One per line, as Name: role. The role is optional.')}
+        ${field('places', 'Filmed on location', (film.places || []).join('\n'), 300, false, 'One place per line.')}
       </ul>
       <div class="review-actions">
         <button type="button" class="btn text">Cancel</button>
@@ -682,7 +742,7 @@ function editFilm() {
     autosize(area);
     area.oninput = () => {
       autosize(area);
-      area.setCustomValidity(area.value.trim() ? '' : 'Write a few words here.');
+      if (area.required) area.setCustomValidity(area.value.trim() ? '' : 'Write a few words here.');
     };
   }
   form.querySelector('button').onclick = goEnd;
@@ -690,11 +750,21 @@ function editFilm() {
     event.preventDefault();
     const data = new FormData(form);
     const read = key => data.get(key).trim();
-    state.film = {
+    const lines = key => read(key).split('\n').map(l => l.trim()).filter(Boolean);
+    const next = normalizeFilm({
+      ...film,
       title: read('title'),
-      chapters: film.chapters.map((_,i) => ({title:read('t'+i),text:read('p'+i)})),
-      closing: read('closing')
-    };
+      tagline: read('tagline'),
+      chapters: film.chapters.map((ch,i) => ({...ch,title:read('t'+i),text:read('p'+i)})),
+      closing: read('closing'),
+      cast: lines('cast').map(l => {
+        const at = l.indexOf(':');
+        return at > 0 ? { name: l.slice(0, at).trim(), role: l.slice(at + 1).trim() } : { name: l, role: '' };
+      }),
+      places: lines('places'),
+    });
+    if (!next) return;
+    state.film = next;
     state.shareUrl = null;
     goEnd();
   };

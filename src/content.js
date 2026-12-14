@@ -30,30 +30,42 @@ export const QUESTIONS = [
 ];
 
 export const SAMPLE_FILM = {
-  title: 'The Year of Small Returns',
+  title: 'The Kettle Still Sings',
+  tagline: 'Three lopsided bowls, one loyal friend, and a very long summer.',
   chapters: [
     {
-      title: 'The Kettle in March',
-      text: 'Most mornings began the same way: the kettle, the window, the street still deciding whether to wake. You did not know then that you would miss this. You know now. The quiet was holding you up.',
+      title: 'March, Mostly Mornings',
+      scene: 'kitchen',
+      text: 'Most mornings began the same way: the kettle, the window, the street still deciding whether to wake. You did not know you would miss this. The quiet was holding you up.',
     },
     {
       title: 'Someone Who Stayed',
-      text: 'Mara texted every Sunday, even in the weeks you did not answer. She never asked why. When you finally called, she picked up on the first ring, as if she had kept the phone close all year.',
+      scene: 'town',
+      text: 'Mara texted every Sunday, even in the weeks you did not answer. She never asked why. When you finally called, she picked up on the first ring.',
     },
     {
       title: 'What Nobody Saw',
-      text: 'There was a stretch in late summer you would rather not name. You kept the lights on. You paid the bills. You walked the long way home so you could breathe before the door. That counts. That was the brave part.',
+      scene: 'rain',
+      text: 'There was a stretch in late summer you would rather not name. You kept the lights on and walked the long way home to breathe before the door. That was the brave part.',
     },
     {
-      title: 'A Surprise, Mostly Good',
-      text: 'You signed up for the pottery class as a joke and stayed for the clay under your nails. Three bowls, all lopsided. You eat from the worst one every day.',
+      title: 'Clay Under Your Nails',
+      scene: 'sea',
+      text: 'You signed up for pottery as a joke and stayed for the clay under your nails. Three bowls, all lopsided. You eat from the worst one every day.',
     },
     {
       title: 'Next December',
-      text: 'You hope to be a little slower and a lot less sorry. You hope to call people back sooner. You hope the kettle still sings.',
+      scene: 'shore',
+      text: 'You hope to be a little slower and a lot less sorry. You hope to call people back sooner.',
     },
   ],
-  closing: 'You almost forgot this year. It did not forget you.',
+  closing: 'You almost forgot this year. The kettle did not.',
+  cast: [
+    { name: 'Mara', role: 'The One Who Texted Sundays' },
+    { name: 'The kettle', role: 'Itself, Every Morning' },
+    { name: 'Three lopsided bowls', role: 'Proof of Something' },
+  ],
+  places: ['The kitchen window', 'The long way home', 'Pottery class'],
 };
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
