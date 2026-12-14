@@ -1596,3 +1596,11 @@ body[data-view='player'] .view {
 .review .fallback {
   margin-top: 1rem;
 }
+
+/* netlify.app shows a "Powered by Netlify" badge in the bottom corner on phones.
+   Keep the playback controls clear of it. */
+@media (max-width: 560px) {
+  .player-bottom {
+    padding-bottom: 4.6rem;
+  }
+}
